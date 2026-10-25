@@ -1,37 +1,39 @@
 import React, { Component, lazy, Suspense } from "react";
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
-import { AuthProvider } from "./context/AuthContext";
-import { ThemeProvider } from "./context/ThemeContext";
-import { SocketProvider } from "./context/SocketContext";
-import { ToastProvider } from "./context/ToastContext";
-import PublicLayout from "./components/PublicLayout";
-import DashboardShell from "./components/DashboardShell";
-import ProtectedRoute from "./components/ProtectedRoute";
-import PageLoader from "./components/PageLoader";
-import OAuthCallbackGate from "./components/OAuthCallbackGate";
+import { AuthProvider } from "@features/auth/context/AuthContext";
+import { OAuthCallbackGate } from "@features/auth";
+import { SocketProvider } from "@features/chat/context/SocketContext";
+import {
+  ThemeProvider,
+  ToastProvider,
+  PublicLayout,
+  DashboardShell,
+  ProtectedRoute,
+  PageLoader,
+} from "@shared";
 
-const Home = lazy(() => import("./pages/Home"));
-const Login = lazy(() => import("./pages/Login"));
-const Signup = lazy(() => import("./pages/Signup"));
-const VerifyOtp = lazy(() => import("./pages/VerifyOtp"));
-const Profile = lazy(() => import("./pages/Profile"));
-const UserProfile = lazy(() => import("./pages/UserProfile"));
-const Friends = lazy(() => import("./pages/Friends"));
-const Chat = lazy(() => import("./pages/Chat"));
-const Feed = lazy(() => import("./pages/Feed"));
-const Stories = lazy(() => import("./pages/Stories"));
-const Dashboard = lazy(() => import("./pages/Dashboard"));
-const Groups = lazy(() => import("./pages/Groups"));
-const PaymentSuccess = lazy(() => import("./pages/PaymentSuccess"));
-const PaymentFail = lazy(() => import("./pages/PaymentFail"));
-const PaymentCancel = lazy(() => import("./pages/PaymentCancel"));
-const AdminGroups = lazy(() => import("./pages/AdminGroups"));
-const AdminUsers = lazy(() => import("./pages/AdminUsers"));
-const PaymentHistory = lazy(() => import("./pages/PaymentHistory"));
-const Notifications = lazy(() => import("./pages/Notifications"));
-const ForgotPassword = lazy(() => import("./pages/ForgotPassword"));
-const ResetPassword = lazy(() => import("./pages/ResetPassword"));
-const AuthCallback = lazy(() => import("./pages/AuthCallback"));
+const Home = lazy(() => import("@features/home/pages/Home"));
+const Login = lazy(() => import("@features/auth/pages/Login"));
+const Signup = lazy(() => import("@features/auth/pages/Signup"));
+const VerifyOtp = lazy(() => import("@features/auth/pages/VerifyOtp"));
+const Profile = lazy(() => import("@features/profile/pages/Profile"));
+const UserProfile = lazy(() => import("@features/friends/pages/UserProfile"));
+const Friends = lazy(() => import("@features/friends/pages/Friends"));
+const Chat = lazy(() => import("@features/chat/pages/Chat"));
+const Feed = lazy(() => import("@features/feed/pages/Feed"));
+const Stories = lazy(() => import("@features/feed/pages/Stories"));
+const Dashboard = lazy(() => import("@features/dashboard/pages/Dashboard"));
+const Groups = lazy(() => import("@features/groups/pages/Groups"));
+const PaymentSuccess = lazy(() => import("@features/groups/pages/PaymentSuccess"));
+const PaymentFail = lazy(() => import("@features/groups/pages/PaymentFail"));
+const PaymentCancel = lazy(() => import("@features/groups/pages/PaymentCancel"));
+const AdminGroups = lazy(() => import("@features/admin/pages/AdminGroups"));
+const AdminUsers = lazy(() => import("@features/admin/pages/AdminUsers"));
+const PaymentHistory = lazy(() => import("@features/groups/pages/PaymentHistory"));
+const Notifications = lazy(() => import("@features/notifications/pages/Notifications"));
+const ForgotPassword = lazy(() => import("@features/auth/pages/ForgotPassword"));
+const ResetPassword = lazy(() => import("@features/auth/pages/ResetPassword"));
+const AuthCallback = lazy(() => import("@features/auth/pages/AuthCallback"));
 
 class RouteErrorBoundary extends Component {
   state = { hasError: false };

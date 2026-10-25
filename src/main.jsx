@@ -4,7 +4,7 @@ import App from "./App";
 import "./index.css";
 
 import { Auth0Context, Auth0Provider, initialContext } from "@auth0/auth0-react";
-import { AUTH0_CLIENT_ID, AUTH0_DOMAIN, isAuth0Configured } from "./utils/auth0Config";
+import { AUTH0_CLIENT_ID, AUTH0_DOMAIN, isAuth0Configured } from "@features/auth";
 
 const app = <App />;
 
