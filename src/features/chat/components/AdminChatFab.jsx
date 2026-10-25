@@ -27,7 +27,10 @@ export default function AdminChatFab() {
       }
     } catch (e) {
       console.error(e);
-      showToast(e?.response?.data?.message || "Could not connect to an admin", "error");
+      showToast(
+        e?.response?.data?.message || "Could not connect to an admin",
+        "error",
+      );
     } finally {
       setBusy(false);
     }
