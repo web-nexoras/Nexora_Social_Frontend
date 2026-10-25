@@ -6,7 +6,13 @@ import api from "@shared";
 import { friendsApi } from "@features/friends";
 import { usersApi } from "@features/friends";
 import { useToast } from "@shared";
-import { FiArrowRight, FiCheck, FiX, FiUserPlus, FiEdit2 } from "react-icons/fi";
+import {
+  FiArrowRight,
+  FiCheck,
+  FiX,
+  FiUserPlus,
+  FiEdit2,
+} from "react-icons/fi";
 import { Skeleton } from "@shared";
 
 export default function Dashboard() {
@@ -22,18 +28,30 @@ export default function Dashboard() {
     totalUsers: 0,
     pendingApprovals: 0,
   });
-  const [allUsers, setAllUsers] = useState([]);  const [incoming, setIncoming] = useState([]);
+  const [allUsers, setAllUsers] = useState([]);
+  const [incoming, setIncoming] = useState([]);
   const [suggestions, setSuggestions] = useState([]);
   const [loading, setLoading] = useState(true);
 
   // Admin: quick "add user" modal (creates an approved account instantly)
   const [showAddUser, setShowAddUser] = useState(false);
-  const [newUser, setNewUser] = useState({ fullname: "", email: "", password: "", role: "user" });
+  const [newUser, setNewUser] = useState({
+    fullname: "",
+    email: "",
+    password: "",
+    role: "user",
+  });
   const [creating, setCreating] = useState(false);
 
   // Admin: edit any user's details from the card's edit button
   const [editingUser, setEditingUser] = useState(null);
-  const [editForm, setEditForm] = useState({ fullname: "", email: "", role: "user", isApproved: true, isActive: true });
+  const [editForm, setEditForm] = useState({
+    fullname: "",
+    email: "",
+    role: "user",
+    isApproved: true,
+    isActive: true,
+  });
   const [savingEdit, setSavingEdit] = useState(false);
 
   const openEditUser = (u) => {
@@ -58,11 +76,17 @@ export default function Dashboard() {
     try {
       const res = await usersApi.update(editingUser._id, editForm);
       const u = res.data?.user;
-      if (u) setAllUsers((prev) => prev.map((x) => (x._id === u._id ? { ...x, ...u } : x)));
+      if (u)
+        setAllUsers((prev) =>
+          prev.map((x) => (x._id === u._id ? { ...x, ...u } : x)),
+        );
       showToast("User updated successfully", "success");
       setEditingUser(null);
     } catch (err) {
-      showToast(err?.response?.data?.message || "Failed to update user", "error");
+      showToast(
+        err?.response?.data?.message || "Failed to update user",
+        "error",
+      );
     } finally {
       setSavingEdit(false);
     }
@@ -71,7 +95,11 @@ export default function Dashboard() {
   const handleAddUser = async (e) => {
     e.preventDefault();
     if (creating) return;
-    if (!newUser.fullname.trim() || !newUser.email.trim() || newUser.password.length < 8) {
+    if (
+      !newUser.fullname.trim() ||
+      !newUser.email.trim() ||
+      newUser.password.length < 8
+    ) {
       showToast("Name, email & password (min 8 chars) required", "error");
       return;
     }
@@ -158,7 +186,10 @@ export default function Dashboard() {
         friends: s.friends + 1,
       }));
     } catch (e) {
-      showToast(e?.response?.data?.message || "Could not accept friend request", "error");
+      showToast(
+        e?.response?.data?.message || "Could not accept friend request",
+        "error",
+      );
     }
   };
 
@@ -171,7 +202,10 @@ export default function Dashboard() {
         pendingRequests: Math.max(0, s.pendingRequests - 1),
       }));
     } catch (e) {
-      showToast(e?.response?.data?.message || "Could not reject friend request", "error");
+      showToast(
+        e?.response?.data?.message || "Could not reject friend request",
+        "error",
+      );
     }
   };
 
@@ -180,7 +214,10 @@ export default function Dashboard() {
       await friendsApi.sendRequest(userId);
       setSuggestions((prev) => prev.filter((u) => u._id !== userId));
     } catch (e) {
-      showToast(e?.response?.data?.message || "Could not send friend request", "error");
+      showToast(
+        e?.response?.data?.message || "Could not send friend request",
+        "error",
+      );
     }
   };
 
@@ -260,22 +297,23 @@ export default function Dashboard() {
           so the layout never jumps when the real values arrive. */}
       <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
         {loading && <Skeleton className="h-32 w-full rounded-2xl" count={4} />}
-        {!loading && cards.map((c) => (
-          <Link
-            key={c.label}
-            to={c.to}
-            className="group bg-white rounded-2xl shadow p-5 hover:shadow-lg transition"
-          >
-            <div
-              className={`w-12 h-12 rounded-xl bg-gradient-to-br ${c.color} text-white flex items-center justify-center text-xl font-bold mb-3`}
+        {!loading &&
+          cards.map((c) => (
+            <Link
+              key={c.label}
+              to={c.to}
+              className="group bg-white rounded-2xl shadow p-5 hover:shadow-lg transition"
             >
-              {c.value}
-            </div>
-            <p className="text-slate-700 font-semibold group-hover:text-brand transition">
-              {c.label}
-            </p>
-          </Link>
-        ))}
+              <div
+                className={`w-12 h-12 rounded-xl bg-gradient-to-br ${c.color} text-white flex items-center justify-center text-xl font-bold mb-3`}
+              >
+                {c.value}
+              </div>
+              <p className="text-slate-700 font-semibold group-hover:text-brand transition">
+                {c.label}
+              </p>
+            </Link>
+          ))}
       </div>
 
       {/* Incoming friend requests (user only) */}
@@ -394,7 +432,9 @@ export default function Dashboard() {
                 role="button"
                 tabIndex={0}
                 onClick={() => navigate(`/user/${u._id}`)}
-                onKeyDown={(e) => e.key === "Enter" && navigate(`/user/${u._id}`)}
+                onKeyDown={(e) =>
+                  e.key === "Enter" && navigate(`/user/${u._id}`)
+                }
                 className="group relative bg-slate-50 rounded-xl p-4 pr-11 hover:shadow-md transition cursor-pointer focus:outline-none focus:ring-2 focus:ring-brand/40"
               >
                 {/* Edit icon — click stops propagation, opens the edit modal */}
@@ -536,7 +576,9 @@ export default function Dashboard() {
                 type="text"
                 placeholder="Full name"
                 value={newUser.fullname}
-                onChange={(e) => setNewUser((n) => ({ ...n, fullname: e.target.value }))}
+                onChange={(e) =>
+                  setNewUser((n) => ({ ...n, fullname: e.target.value }))
+                }
                 className="w-full neo-input rounded-lg px-3 py-2.5 text-sm"
                 autoFocus
               />
@@ -544,26 +586,33 @@ export default function Dashboard() {
                 type="email"
                 placeholder="Email"
                 value={newUser.email}
-                onChange={(e) => setNewUser((n) => ({ ...n, email: e.target.value }))}
+                onChange={(e) =>
+                  setNewUser((n) => ({ ...n, email: e.target.value }))
+                }
                 className="w-full neo-input rounded-lg px-3 py-2.5 text-sm"
               />
               <input
                 type="password"
                 placeholder="Password (min 8 characters)"
                 value={newUser.password}
-                onChange={(e) => setNewUser((n) => ({ ...n, password: e.target.value }))}
+                onChange={(e) =>
+                  setNewUser((n) => ({ ...n, password: e.target.value }))
+                }
                 className="w-full neo-input rounded-lg px-3 py-2.5 text-sm"
               />
               <select
                 value={newUser.role}
-                onChange={(e) => setNewUser((n) => ({ ...n, role: e.target.value }))}
+                onChange={(e) =>
+                  setNewUser((n) => ({ ...n, role: e.target.value }))
+                }
                 className="w-full neo-input rounded-lg px-3 py-2.5 text-sm"
               >
                 <option value="user">User</option>
                 <option value="admin">Admin</option>
               </select>
               <p className="text-xs text-slate-400">
-                The account is verified &amp; approved instantly — user can log in right away.
+                The account is verified &amp; approved instantly — user can log
+                in right away.
               </p>
               <button
                 type="submit"
@@ -604,7 +653,10 @@ export default function Dashboard() {
                 className="w-12 h-12 rounded-full object-cover"
               />
               <p className="text-sm text-slate-500">
-                Editing <span className="font-semibold text-slate-700">{editingUser.fullname}</span>
+                Editing{" "}
+                <span className="font-semibold text-slate-700">
+                  {editingUser.fullname}
+                </span>
               </p>
             </div>
             <form onSubmit={handleEditUser} className="space-y-3">
@@ -612,7 +664,9 @@ export default function Dashboard() {
                 type="text"
                 placeholder="Full name"
                 value={editForm.fullname}
-                onChange={(e) => setEditForm((f) => ({ ...f, fullname: e.target.value }))}
+                onChange={(e) =>
+                  setEditForm((f) => ({ ...f, fullname: e.target.value }))
+                }
                 className="w-full neo-input rounded-lg px-3 py-2.5 text-sm"
                 autoFocus
               />
@@ -620,12 +674,16 @@ export default function Dashboard() {
                 type="email"
                 placeholder="Email"
                 value={editForm.email}
-                onChange={(e) => setEditForm((f) => ({ ...f, email: e.target.value }))}
+                onChange={(e) =>
+                  setEditForm((f) => ({ ...f, email: e.target.value }))
+                }
                 className="w-full neo-input rounded-lg px-3 py-2.5 text-sm"
               />
               <select
                 value={editForm.role}
-                onChange={(e) => setEditForm((f) => ({ ...f, role: e.target.value }))}
+                onChange={(e) =>
+                  setEditForm((f) => ({ ...f, role: e.target.value }))
+                }
                 disabled={editingUser._id === user?._id}
                 className="w-full neo-input rounded-lg px-3 py-2.5 text-sm disabled:opacity-60"
               >
@@ -637,7 +695,12 @@ export default function Dashboard() {
                   <input
                     type="checkbox"
                     checked={editForm.isApproved}
-                    onChange={(e) => setEditForm((f) => ({ ...f, isApproved: e.target.checked }))}
+                    onChange={(e) =>
+                      setEditForm((f) => ({
+                        ...f,
+                        isApproved: e.target.checked,
+                      }))
+                    }
                     className="w-4 h-4 accent-brand"
                   />
                   Approved
@@ -646,7 +709,9 @@ export default function Dashboard() {
                   <input
                     type="checkbox"
                     checked={editForm.isActive}
-                    onChange={(e) => setEditForm((f) => ({ ...f, isActive: e.target.checked }))}
+                    onChange={(e) =>
+                      setEditForm((f) => ({ ...f, isActive: e.target.checked }))
+                    }
                     disabled={editingUser._id === user?._id}
                     className="w-4 h-4 accent-brand disabled:opacity-60"
                   />
