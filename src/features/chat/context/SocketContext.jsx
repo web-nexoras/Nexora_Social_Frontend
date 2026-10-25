@@ -9,7 +9,7 @@ import api from "@shared";
 
 // The call overlay (and its react-icons/lu icons) is only needed when a call
 // actually rings. Loading it lazily keeps it out of the first paint.
-const IncomingCallOverlay = lazy(() => import("@features/chat"));
+const IncomingCallOverlay = lazy(() => import("@features/chat/components/IncomingCallOverlay"));
 
 const SocketContext = createContext({
   socket: null,

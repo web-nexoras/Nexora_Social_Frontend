@@ -347,12 +347,35 @@ export default function Chat() {
     // Live calls: a little more gate headroom than voice notes so room noise
     // never reaches the other side, while the peak-OR-rms detection keeps even
     // soft-spoken voices audible.
-    const cleaned = await buildVoiceStream(rawStream, { silentGain: 0.04, threshold: 0.035 });
+    const cleaned = await buildVoiceStream(rawStream, { silentGain: 0.02, threshold: 0.04 });
     const sendStream = new MediaStream([
       ...cleaned.stream.getAudioTracks(),
       ...rawStream.getVideoTracks(),
     ]);
     return { sendStream, cleanup: cleaned.cleanup };
+  };
+
+  // Try the strongest constraints first (voiceIsolation where supported) and
+  // gracefully fall back so a single unsupported flag can't kill the whole call.
+  const getCallMediaStream = async (kind) => {
+    const baseAudio = {
+      noiseSuppression: true,
+      echoCancellation: true,
+      autoGainControl: true,
+      channelCount: 1,
+      advanced: [{ noiseSuppression: true, echoCancellation: true, autoGainControl: true }],
+    };
+    try {
+      return await navigator.mediaDevices.getUserMedia({
+        audio: { ...baseAudio, voiceIsolation: true },
+        video: kind === "video",
+      });
+    } catch {
+      return await navigator.mediaDevices.getUserMedia({
+        audio: baseAudio,
+        video: kind === "video",
+      });
+    }
   };
 
   // Call duration ticks only while the call is actually connected
@@ -383,17 +406,7 @@ export default function Chat() {
     try {
       // Noise suppression + echo cancellation + auto gain + voice isolation —
       // keeps background noise out of the call (crystal-clear voice, Messenger-style).
-      const rawStream = await navigator.mediaDevices.getUserMedia({
-        audio: {
-          noiseSuppression: true,
-          echoCancellation: true,
-          autoGainControl: true,
-          voiceIsolation: true,
-          channelCount: 1,
-          advanced: [{ noiseSuppression: true, echoCancellation: true, autoGainControl: true }],
-        },
-        video: kind === "video",
-      });
+      const rawStream = await getCallMediaStream(kind);
       const { sendStream: stream, cleanup: callCleanup } = await prepareCallMedia(rawStream);
       rawCallStreamRef.current = rawStream;
       callCleanupRef.current = callCleanup;
@@ -480,17 +493,7 @@ export default function Chat() {
     if (ringTimeoutRef.current) clearTimeout(ringTimeoutRef.current);
     try {
       // Same clean-audio constraints on the accepting side.
-      const rawStream = await navigator.mediaDevices.getUserMedia({
-        audio: {
-          noiseSuppression: true,
-          echoCancellation: true,
-          autoGainControl: true,
-          voiceIsolation: true,
-          channelCount: 1,
-          advanced: [{ noiseSuppression: true, echoCancellation: true, autoGainControl: true }],
-        },
-        video: incomingCall.callType === "video",
-      });
+      const rawStream = await getCallMediaStream(incomingCall.callType === "video" ? "video" : "audio");
       const { sendStream: stream, cleanup: callCleanup } = await prepareCallMedia(rawStream);
       rawCallStreamRef.current = rawStream;
       callCleanupRef.current = callCleanup;
@@ -617,6 +620,8 @@ export default function Chat() {
     }
     if (remoteAudioRef.current && remoteStreamRef.current) {
       remoteAudioRef.current.srcObject = remoteStreamRef.current;
+      // Autoplay can be blocked until a user gesture — retry once mounted.
+      remoteAudioRef.current.play?.().catch(() => {});
     }
   }, [inCall, callPhase, callMinimized, callType]);
 
