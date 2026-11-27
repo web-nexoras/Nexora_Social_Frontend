@@ -8,9 +8,6 @@ import { isAuth0Configured } from "@features/auth";
 import { readAuth0UrlError } from "@features/auth";
 import { describeAuth0UrlError, describeOAuthFailure } from "@features/auth";
 
-const PENDING_MESSAGE =
-  "Your account is awaiting admin approval. You can sign in once an administrator approves it.";
-
 export default function AuthCallback() {
   let auth0 = null;
   try {
@@ -102,24 +99,11 @@ export default function AuthCallback() {
           })();
         }
 
-        const data = await exchange.current;
+        await exchange.current;
         if (cancelled) return;
 
-        if (data?.pending) {
-          setStatus(PENDING_MESSAGE);
-          showToast(PENDING_MESSAGE, "info", 8000);
-          timer = setTimeout(
-            () =>
-              navigate("/signin", {
-                replace: true,
-                state: { oauthError: PENDING_MESSAGE, oauthPending: true },
-              }),
-            3000,
-          );
-        } else {
-          showToast("Signed in successfully! Welcome back.", "success");
-          navigate("/feed", { replace: true });
-        }
+        showToast("Signed in successfully! Welcome back.", "success");
+        navigate("/feed", { replace: true });
       } catch (err) {
         if (cancelled) return;
         const { message, tone } = describeOAuthFailure(err);

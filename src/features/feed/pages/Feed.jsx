@@ -26,7 +26,7 @@ const EMOJI = { like: "👍", love: "❤️", haha: "😂", wow: "😮", sad: "�
  *  - 4+       → 2-column square grid
  * Clicking any photo opens the full-screen viewer.
  */
-function PostImages({ images, onOpen }) {
+const PostImages = React.memo(function PostImages({ images, onOpen }) {
   const count = images.length;
 
   if (count === 1) {
@@ -35,7 +35,7 @@ function PostImages({ images, onOpen }) {
         className="rounded-lg overflow-hidden bg-black/5 border border-slate-200/60 cursor-zoom-in"
         onClick={() => onOpen(0)}
       >
-        <img src={images[0]} alt="" className="w-full max-h-[480px] sm:max-h-[560px] object-contain" />
+        <img src={images[0]} alt="" loading="lazy" decoding="async" className="w-full max-h-[480px] sm:max-h-[560px] object-contain" />
       </div>
     );
   }
@@ -46,6 +46,8 @@ function PostImages({ images, onOpen }) {
         <img
           src={images[0]}
           alt=""
+          loading="lazy"
+          decoding="async"
           onClick={() => onOpen(0)}
           className="row-span-2 h-full w-full object-cover cursor-zoom-in hover:brightness-95 transition"
         />
@@ -54,6 +56,8 @@ function PostImages({ images, onOpen }) {
             key={i}
             src={url}
             alt=""
+            loading="lazy"
+            decoding="async"
             onClick={() => onOpen(i + 1)}
             className="h-full w-full object-cover cursor-zoom-in hover:brightness-95 transition"
           />
@@ -69,6 +73,8 @@ function PostImages({ images, onOpen }) {
           <img
             src={url}
             alt=""
+            loading="lazy"
+            decoding="async"
             onClick={() => onOpen(i)}
             className="h-full w-full object-cover cursor-zoom-in hover:brightness-95 transition"
           />
@@ -81,7 +87,7 @@ function PostImages({ images, onOpen }) {
       ))}
     </div>
   );
-}
+});
 
 export default function Feed() {
   const { user } = useAuth();

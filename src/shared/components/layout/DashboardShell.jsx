@@ -1,9 +1,10 @@
-import React, { Suspense, useState } from "react";
+import React, { Suspense, useState, lazy } from "react";
 import { Outlet } from "react-router-dom";
 import Sidebar from "./Sidebar";
 import Topbar from "./Topbar";
-import { AdminChatFab } from "@features/chat";
 import { PageContentSkeleton } from "../ui/PageLoader";
+
+const AdminChatFab = lazy(() => import("@features/chat/components/AdminChatFab"));
 
 export default function DashboardShell() {
   const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -48,7 +49,9 @@ function ShellInner({ sidebarOpen, setSidebarOpen }) {
       </div>
 
       {/* Floating button — message an admin for free from anywhere */}
-      <AdminChatFab />
+      <Suspense fallback={null}>
+        <AdminChatFab />
+      </Suspense>
     </div>
   );
 }

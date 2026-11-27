@@ -14,14 +14,22 @@ export default function VerifyOtp() {
   const location = useLocation();
   const navigate = useNavigate();
 
-  const [email] = useState(location.state?.email || "");
+  const [email, setEmail] = useState(location.state?.email || "");
   const [digits, setDigits] = useState(Array(OTP_LEN).fill(""));
   const [otpError, setOtpError] = useState("");
   const [error, setError] = useState("");
   const [msg, setMsg] = useState("");
   const [loading, setLoading] = useState(false);
+  const [resending, setResending] = useState(false);
+  const [cooldown, setCooldown] = useState(0);
   const [shake, setShake] = useState(false);
   const inputsRef = useRef([]);
+
+  React.useEffect(() => {
+    if (cooldown <= 0) return;
+    const t = setTimeout(() => setCooldown((c) => c - 1), 1000);
+    return () => clearTimeout(t);
+  }, [cooldown]);
 
   const code = digits.join("");
 
@@ -113,9 +121,10 @@ export default function VerifyOtp() {
 
     setLoading(true);
     try {
-      await verifyOtp(email, code);
-      showToast("Email verified. Your account is pending admin approval.", "success", 6000);
-      setTimeout(() => navigate("/signin"), 1500);
+      await verifyOtp(email.trim(), code);
+      setMsg("Email verified! Your account is now active.");
+      showToast("Email verified! Your account is now active. You can sign in.", "success", 5000);
+      setTimeout(() => navigate("/signin"), 1200);
     } catch (err) {
       const errMsg = err?.response?.data?.message || "OTP verification failed. Check the code and try again.";
       setError(errMsg);
@@ -129,18 +138,25 @@ export default function VerifyOtp() {
   const resend = async () => {
     setError("");
     setMsg("");
-    if (!email) {
-      setError("Email not found. Please sign up again.");
+    if (!email.trim()) {
+      setError("Please enter your email address.");
       return;
     }
+    if (cooldown > 0 || resending) return;
+    setResending(true);
     try {
-      await authApi.resendOtp(email);
+      const res = await authApi.resendOtp(email.trim());
+      setCooldown(res.data?.cooldownSeconds || 60);
       setMsg("A new OTP has been sent to your email.");
       showToast("A new OTP has been sent to your email.", "info");
     } catch (err) {
+      const retry = err?.response?.data?.retryAfterSeconds;
+      if (retry) setCooldown(retry);
       const errMsg = err?.response?.data?.message || "Could not resend OTP";
       setError(errMsg);
       showToast(errMsg, "error");
+    } finally {
+      setResending(false);
     }
   };
 
@@ -173,6 +189,18 @@ export default function VerifyOtp() {
             <FiMail size={26} className="text-white" />
           </div>
         </div>
+
+        {/* Email input when arriving directly without router state */}
+        {!location.state?.email && (
+          <input
+            type="email"
+            placeholder="Your registered email"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            className="w-full neo-input rounded-xl px-4 py-3 text-slate-700 text-sm"
+            required
+          />
+        )}
 
         {/* 3D keypad — 6 pressed-in slots, digit pops out on fill */}
         <div className={shake ? "otp-shake" : ""}>
@@ -212,9 +240,10 @@ export default function VerifyOtp() {
         <button
           type="button"
           onClick={resend}
-          className="w-full py-2 rounded-xl text-brand text-xs font-semibold hover:underline transition"
+          disabled={cooldown > 0 || resending}
+          className="w-full py-2 rounded-xl text-brand text-xs font-semibold hover:underline transition disabled:opacity-50 disabled:no-underline"
         >
-          Resend OTP
+          {resending ? "Sending..." : cooldown > 0 ? `Resend OTP in ${cooldown}s` : "Resend OTP"}
         </button>
       </form>
     </AuthShell>

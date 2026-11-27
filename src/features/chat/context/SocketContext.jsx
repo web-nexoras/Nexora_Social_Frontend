@@ -3,7 +3,7 @@ import { useAuth } from "@features/auth/context/AuthContext";
 import { useNavigate } from "react-router-dom";
 import { io } from "socket.io-client";
 import { FiBell } from "react-icons/fi";
-import { getAuthToken, setAuthToken } from "@features/auth";
+import { getAuthToken, setAuthToken, clearAuthToken } from "@features/auth";
 import { SOCKET_URL } from "@shared";
 import api from "@shared";
 
@@ -44,7 +44,7 @@ const getConversationId = (message) => {
 };
 
 export function SocketProvider({ children }) {
-  const { user } = useAuth();
+  const { user, logout } = useAuth();
   const navigate = useNavigate();
   const socketRef = useRef(null);
   const [socket, setSocket] = useState(null);
@@ -263,6 +263,16 @@ export function SocketProvider({ children }) {
             refreshRetryRef.current = false;
           });
       }
+    });
+
+    s.on("account:deleted", async (payload) => {
+      clearAuthToken();
+      await logout();
+      setToast({
+        convId: null,
+        text: payload?.message || "Your account has been deleted by an administrator.",
+      });
+      navigate("/signin", { replace: true });
     });
 
     s.on("presence:list", (payload) => {

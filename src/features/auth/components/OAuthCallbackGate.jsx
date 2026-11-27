@@ -7,9 +7,6 @@ import { auth0CallbackOnLoad, readAuth0UrlError } from "@features/auth";
 import { isAuth0Configured } from "@features/auth";
 import { describeAuth0UrlError, describeOAuthFailure } from "@features/auth";
 
-const PENDING_MESSAGE =
-  "Your account is awaiting admin approval. You can sign in once an administrator approves it.";
-
 /**
  * Handles the OAuth exchange when Auth0 redirects back to the app.
  * Called unconditionally at the top of App, strictly obeying React Hook Rules.
@@ -66,17 +63,7 @@ export default function OAuthCallbackGate() {
         const idToken = claims?.__raw;
         if (!idToken) throw new Error("missing_id_token");
 
-        const data = await oauthLogin(idToken);
-
-        if (data?.pending) {
-          showToast(PENDING_MESSAGE, "info", 8000);
-          navigate("/signin", {
-            replace: true,
-            state: { oauthError: PENDING_MESSAGE, oauthPending: true },
-          });
-          return;
-        }
-
+        await oauthLogin(idToken);
         showToast("Signed in successfully! Welcome back.", "success");
         navigate("/feed", { replace: true });
       } catch (err) {

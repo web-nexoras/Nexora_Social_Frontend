@@ -12,6 +12,7 @@ import {
   FiX,
   FiUserPlus,
   FiEdit2,
+  FiTrash2,
 } from "react-icons/fi";
 import { Skeleton } from "@shared";
 
@@ -26,7 +27,7 @@ export default function Dashboard() {
     groups: 0,
     pendingRequests: 0,
     totalUsers: 0,
-    pendingApprovals: 0,
+    unverifiedUsers: 0,
   });
   const [allUsers, setAllUsers] = useState([]);
   const [incoming, setIncoming] = useState([]);
@@ -49,7 +50,7 @@ export default function Dashboard() {
     fullname: "",
     email: "",
     role: "user",
-    isApproved: true,
+    isVerified: true,
     isActive: true,
   });
   const [savingEdit, setSavingEdit] = useState(false);
@@ -60,7 +61,7 @@ export default function Dashboard() {
       fullname: u.fullname || "",
       email: u.email || "",
       role: u.role === "admin" ? "admin" : "user",
-      isApproved: Boolean(u.isApproved),
+      isVerified: Boolean(u.isVerified),
       isActive: Boolean(u.isActive),
     });
   };
@@ -121,6 +122,28 @@ export default function Dashboard() {
     }
   };
 
+  const handleDeleteUser = async (u) => {
+    if (
+      !window.confirm(
+        `Delete "${u.fullname}" (${u.email}) permanently? They will be logged out immediately and can sign up again.`
+      )
+    ) {
+      return;
+    }
+    try {
+      await usersApi.remove(u._id);
+      setAllUsers((prev) => prev.filter((x) => x._id !== u._id));
+      setStats((s) => ({
+        ...s,
+        totalUsers: Math.max(0, s.totalUsers - 1),
+        unverifiedUsers: !u.isVerified ? Math.max(0, s.unverifiedUsers - 1) : s.unverifiedUsers,
+      }));
+      showToast("User deleted successfully", "success");
+    } catch (err) {
+      showToast(err?.response?.data?.message || "Failed to delete user", "error");
+    }
+  };
+
   useEffect(() => {
     let alive = true;
     const load = async () => {
@@ -156,10 +179,7 @@ export default function Dashboard() {
         groups: asArray(g.data?.groups).length,
         pendingRequests: asArray(inc.data?.requests).length,
         totalUsers: u.data?.total || asArray(u.data?.users).length,
-        pendingApprovals: asArray(u.data?.users).filter((x) => {
-          const status = x.status || (x.isApproved ? "approved" : "pending");
-          return status === "pending";
-        }).length,
+        unverifiedUsers: asArray(u.data?.users).filter((x) => !x.isVerified).length,
       });
       setIncoming(asArray(inc.data?.requests));
       setSuggestions(asArray(s.data?.users));
@@ -230,8 +250,8 @@ export default function Dashboard() {
           to: "/admin/users",
         },
         {
-          label: "Pending Approvals",
-          value: stats.pendingApprovals,
+          label: "Unverified Users",
+          value: stats.unverifiedUsers,
           color: "from-slate-400 to-slate-600",
           to: "/admin/users",
         },
@@ -437,19 +457,35 @@ export default function Dashboard() {
                 }
                 className="group relative bg-slate-50 rounded-xl p-4 pr-11 hover:shadow-md transition cursor-pointer focus:outline-none focus:ring-2 focus:ring-brand/40"
               >
-                {/* Edit icon — click stops propagation, opens the edit modal */}
-                <button
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    openEditUser(u);
-                  }}
-                  onKeyDown={(e) => e.stopPropagation()}
-                  aria-label={`Edit ${u.fullname}`}
-                  title="Edit user"
-                  className="absolute top-3 right-3 p-2 rounded-lg text-slate-400 hover:text-brand transition"
-                >
-                  <FiEdit2 size={15} />
-                </button>
+                {/* Edit & Delete icons — click stops propagation */}
+                <div className="absolute top-3 right-3 flex items-center gap-1">
+                  <button
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      openEditUser(u);
+                    }}
+                    onKeyDown={(e) => e.stopPropagation()}
+                    aria-label={`Edit ${u.fullname}`}
+                    title="Edit user"
+                    className="p-2 rounded-lg text-slate-400 hover:text-brand transition"
+                  >
+                    <FiEdit2 size={15} />
+                  </button>
+                  {u._id !== user?._id && (
+                    <button
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handleDeleteUser(u);
+                      }}
+                      onKeyDown={(e) => e.stopPropagation()}
+                      aria-label={`Delete ${u.fullname}`}
+                      title="Delete user"
+                      className="p-2 rounded-lg text-slate-400 hover:text-rose-600 transition"
+                    >
+                      <FiTrash2 size={15} />
+                    </button>
+                  )}
+                </div>
 
                 <div className="flex items-center gap-3 mb-3">
                   <img
@@ -476,12 +512,12 @@ export default function Dashboard() {
                   </span>
                   <span
                     className={`px-2 py-0.5 rounded-full text-[11px] font-semibold ${
-                      u.isApproved
+                      u.isVerified
                         ? "bg-brand text-white"
                         : "bg-amber-500 text-white"
                     }`}
                   >
-                    {u.isApproved ? "Approved" : "Pending"}
+                    {u.isVerified ? "Verified" : "Unverified"}
                   </span>
                   <span
                     className={`px-2 py-0.5 rounded-full text-[11px] font-semibold ${
@@ -611,7 +647,7 @@ export default function Dashboard() {
                 <option value="admin">Admin</option>
               </select>
               <p className="text-xs text-slate-400">
-                The account is verified &amp; approved instantly — user can log
+                The account is verified &amp; active instantly — user can log
                 in right away.
               </p>
               <button
@@ -694,16 +730,16 @@ export default function Dashboard() {
                 <label className="inline-flex items-center gap-2 text-sm text-slate-600 cursor-pointer">
                   <input
                     type="checkbox"
-                    checked={editForm.isApproved}
+                    checked={editForm.isVerified}
                     onChange={(e) =>
                       setEditForm((f) => ({
                         ...f,
-                        isApproved: e.target.checked,
+                        isVerified: e.target.checked,
                       }))
                     }
                     className="w-4 h-4 accent-brand"
                   />
-                  Approved
+                  Verified
                 </label>
                 <label className="inline-flex items-center gap-2 text-sm text-slate-600 cursor-pointer">
                   <input

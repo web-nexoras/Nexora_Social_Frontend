@@ -71,13 +71,13 @@ export default function Groups() {
               )}
             </div>
             <div className="mt-4 flex gap-2">
-              {g.isMember ? (
+              {g.isMember || user?.role === "admin" || !g.isPremium || g.price === 0 ? (
                 <button onClick={() => openChat(g)} className="flex-1 px-4 py-2 rounded-lg bg-brand text-white font-semibold hover:bg-indigo-700 transition">
                   Open Chat
                 </button>
               ) : (
                 <button onClick={() => openChat(g)} className="flex-1 px-4 py-2 rounded-lg bg-accent text-white font-semibold hover:bg-cyan-600 transition">
-                  Open Chat
+                  Join with Payment
                 </button>
               )}
             </div>

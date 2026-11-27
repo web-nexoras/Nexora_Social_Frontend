@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useRef } from "react";
+import React, { useEffect, useState, useRef, lazy, Suspense } from "react";
 import { useSearchParams, useNavigate } from "react-router-dom";
 import { useAuth } from "@features/auth/context/AuthContext";
 import { useSocket } from "@features/chat/context/SocketContext";
@@ -9,8 +9,9 @@ import { usersApi } from "@features/friends";
 import { friendsApi } from "@features/friends";
 import { followsApi } from "@features/friends";
 import { ICE_SERVERS } from "@shared";
-import { PaymentMethodModal } from "@features/groups";
 import MessageAttachments from "../components/ChatMedia";
+
+const PaymentMethodModal = lazy(() => import("@features/groups/components/PaymentMethodModal"));
 import { Skeleton } from "@shared";
 import {
   FiBell,
@@ -1394,8 +1395,12 @@ export default function Chat() {
     setSubscribeMsg("");
     try {
       // Create the pending subscription, then open our own method picker
-      // instead of redirecting to the SSLCommerz hosted page.
+      // in dev or redirect to SSLCommerz gateway in production.
       const res = await paymentsApi.initSubscription(lockedGroup._id);
+      if (import.meta.env.PROD && res.data?.gatewayPageURL) {
+        window.location.href = res.data.gatewayPageURL;
+        return;
+      }
       setPayTxn(res.data?.transactionId || null);
       setPayMethod("bkash");
       setPayMsg("");
@@ -1417,9 +1422,19 @@ export default function Chat() {
     setPayMsg("");
     try {
       await paymentsApi.demoConfirm(payTxn, payMethod);
-      showToast("Payment successful. Your request was sent to the admin; group access starts after approval.", "success", 7000);
+      showToast("Payment successful! You have joined the group.", "success", 5000);
       setShowPay(false);
       setShowSubscribe(false);
+      setLockedGroup(null);
+      if (activeId) {
+        try {
+          const messagesRes = await chatApi.messages(activeId);
+          setMessages(messagesRes.data?.messages || []);
+          socket?.emit("chat:join", { conversationId: activeId });
+        } catch {
+          // ignore transient reload error
+        }
+      }
     } catch (e) {
       setPayMsg(e?.response?.data?.message || "Payment failed");
     } finally {
@@ -1564,14 +1579,12 @@ export default function Chat() {
               <FiLock />
             </div>
             <h3 className="text-xl font-bold text-brand mb-2">
-              Join this group
+              Join {lockedGroup.name} with Payment
             </h3>
             <p className="text-slate-600 mb-3">
-              You are not a member of <strong>{lockedGroup.name}</strong> yet.
-              Subscribe to join and unlock the group chat.
-            </p>
-            <p className="text-sm text-slate-500 mb-6">
-              Your membership activates after the admin approves your payment.
+              <strong>{lockedGroup.name}</strong> is a premium group
+              {lockedGroup.price ? ` (${lockedGroup.price} ${lockedGroup.currency || "BDT"})` : ""}.
+              Complete payment to unlock group messages immediately.
             </p>
             {subscribeMsg && (
               <p className="text-sm text-red-500 mb-4">{subscribeMsg}</p>
@@ -1582,7 +1595,7 @@ export default function Chat() {
                 disabled={subscribing}
                 className="flex-1 px-4 py-2 rounded-lg bg-accent text-white font-semibold hover:bg-cyan-600 transition disabled:opacity-60"
               >
-                {subscribing ? "Preparing payment..." : "Subscribe"}
+                {subscribing ? "Preparing payment..." : "Join with Payment"}
               </button>
               <button
                 onClick={() => setShowSubscribe(false)}
@@ -1692,15 +1705,17 @@ export default function Chat() {
 
       {/* Custom mobile-banking payment method picker (demo) */}
       {showPay && lockedGroup && (
-        <PaymentMethodModal
-          group={lockedGroup}
-          selected={payMethod}
-          onSelect={setPayMethod}
-          onConfirm={confirmPayment}
-          onCancel={() => setShowPay(false)}
-          paying={paying}
-          msg={payMsg}
-        />
+        <Suspense fallback={null}>
+          <PaymentMethodModal
+            group={lockedGroup}
+            selected={payMethod}
+            onSelect={setPayMethod}
+            onConfirm={confirmPayment}
+            onCancel={() => setShowPay(false)}
+            paying={paying}
+            msg={payMsg}
+          />
+        </Suspense>
       )}
 
       <div className="flex flex-col h-full gap-3 overflow-hidden">
@@ -2207,6 +2222,36 @@ export default function Chat() {
             </div>
           )}
           <audio ref={remoteAudioRef} autoPlay playsInline className="hidden" />
+          {lockedGroup ? (
+            <div className="flex-1 flex items-center justify-center p-6">
+              <div className="max-w-md w-full bg-slate-50 border border-slate-200 rounded-2xl p-6 text-center space-y-4">
+                <div className="w-14 h-14 mx-auto rounded-full bg-brand/10 text-brand flex items-center justify-center text-2xl">
+                  <FiLock />
+                </div>
+                <div>
+                  <h3 className="text-xl font-bold text-slate-900">{lockedGroup.name}</h3>
+                  {lockedGroup.description && (
+                    <p className="text-sm text-slate-500 mt-1">{lockedGroup.description}</p>
+                  )}
+                </div>
+                <p className="text-sm text-slate-600">
+                  This is a premium group. Complete payment to join and access messages.
+                </p>
+                {lockedGroup.price > 0 && (
+                  <p className="text-lg font-bold text-brand">
+                    {lockedGroup.price} {lockedGroup.currency || "BDT"}
+                  </p>
+                )}
+                <button
+                  onClick={() => setShowSubscribe(true)}
+                  className="w-full px-5 py-2.5 rounded-xl bg-accent text-white font-semibold hover:bg-cyan-600 transition"
+                >
+                  Join with Payment
+                </button>
+              </div>
+            </div>
+          ) : (
+            <>
           <div ref={messagesContainerRef} className="chat-scroll flex-1 overflow-y-auto overscroll-contain p-4 sm:p-6 space-y-4 overflow-x-hidden">
             {loading && (
               <div className="space-y-3">
@@ -2572,19 +2617,6 @@ export default function Chat() {
               );
             })}
           </div>
-          {lockedGroup ? (
-            <div className="p-4 border-t text-center">
-              <p className="text-sm text-slate-500 mb-2">
-                You need a subscription to send messages in this group.
-              </p>
-              <button
-                onClick={() => setShowSubscribe(true)}
-                className="px-4 py-2 rounded-lg bg-accent text-white font-semibold hover:bg-cyan-600 transition"
-              >
-                Subscribe to Join
-              </button>
-            </div>
-          ) : (
             <form onSubmit={sendMessage} className="border-t shrink-0 pb-[env(safe-area-inset-bottom)] bg-white">
               {pendingImage && !recording && (
                 <div className="px-3 sm:px-4 pt-3 flex items-center gap-2">
@@ -2697,6 +2729,7 @@ export default function Chat() {
                 )}
               </div>
             </form>
+            </>
           )}
         </div>
       </div>

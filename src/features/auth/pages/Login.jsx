@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { useNavigate, Link, useLocation } from "react-router-dom";
 import { useAuth } from "@features/auth/context/AuthContext";
+import { authApi } from "@features/auth";
 import { useToast } from "@shared";
 import AuthShell from "../components/AuthShell";
 import PasswordInput from "../components/PasswordInput";
@@ -16,10 +17,12 @@ export default function Login() {
   const [password, setPassword] = useState("");
   const [fieldErrors, setFieldErrors] = useState({});
   const [generalError, setGeneralError] = useState("");
+  const [unverifiedEmail, setUnverifiedEmail] = useState("");
+  const [resendingOtp, setResendingOtp] = useState(false);
   const [loading, setLoading] = useState(false);
 
-  // Show the reason OAuth could not finish (pending approval, cancelled,
-  // callback mismatch...) and clear it from history so a refresh hides it.
+  // Show the reason OAuth could not finish (cancelled, callback mismatch...)
+  // and clear it from history so a refresh hides it.
   useEffect(() => {
     const incoming = location.state?.oauthError;
     if (!incoming) return;
@@ -42,11 +45,33 @@ export default function Login() {
     return Object.keys(errors).length === 0;
   };
 
+  const handleResendAndVerify = async () => {
+    const targetEmail = unverifiedEmail || email.trim();
+    if (!targetEmail) return;
+    setResendingOtp(true);
+    try {
+      const res = await authApi.resendOtp(targetEmail);
+      showToast("OTP sent to your email. Please verify to activate your account.", "info");
+      navigate("/verify-otp", { state: { email: targetEmail, devOtp: res.data?.devOtp } });
+    } catch (err) {
+      const retry = err?.response?.data?.retryAfterSeconds;
+      if (err?.response?.status === 429 && retry) {
+        showToast(`OTP already sent. Please wait ${retry}s or enter your code.`, "info");
+        navigate("/verify-otp", { state: { email: targetEmail } });
+      } else {
+        showToast(err?.response?.data?.message || "Could not resend OTP", "error");
+      }
+    } finally {
+      setResendingOtp(false);
+    }
+  };
+
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (!validate()) return;
 
     setGeneralError("");
+    setUnverifiedEmail("");
     setLoading(true);
 
     try {
@@ -54,19 +79,16 @@ export default function Login() {
       showToast("Signed in successfully! Welcome back.", "success");
       navigate("/feed");
     } catch (err) {
-      const msg = err?.response?.data?.message ||
+      const data = err?.response?.data || {};
+      const msg = data.message ||
         (err?.code === "ERR_NETWORK" || !err?.response
           ? "Cannot connect to the server. Check your connection and try again."
           : "Invalid email or password");
-      const isPending = msg.toLowerCase().includes("waiting for admin approval") || msg.toLowerCase().includes("pending");
-      const isRejected = msg.toLowerCase().includes("rejected");
 
-      if (isPending) {
-        setGeneralError("Your account has been registered and verified, but is currently awaiting admin approval. You will be able to log in once an administrator approves your account.");
-        showToast("Account pending admin approval.", "warning", 6000);
-      } else if (isRejected) {
-        setGeneralError("Your account was rejected by the administrator. Contact support for assistance.");
-        showToast("Account rejected by administrator.", "error", 6000);
+      if (data.code === "ACCOUNT_UNVERIFIED" || data.unverified) {
+        setUnverifiedEmail(data.email || email.trim());
+        setGeneralError(msg);
+        showToast("Please verify your email first.", "warning", 5000);
       } else if (msg.toLowerCase().includes("invalid")) {
         setGeneralError("Invalid email or password");
         showToast("Invalid email or password", "error");
@@ -93,8 +115,18 @@ export default function Login() {
       }
     >
       {generalError && (
-        <div className="text-rose-600 text-sm mb-4 text-center bg-rose-50 border border-rose-200 rounded-xl py-2.5 px-3.5 leading-relaxed">
-          {generalError}
+        <div className="text-rose-600 text-sm mb-4 text-center bg-rose-50 border border-rose-200 rounded-xl py-2.5 px-3.5 leading-relaxed space-y-2">
+          <p>{generalError}</p>
+          {unverifiedEmail && (
+            <button
+              type="button"
+              onClick={handleResendAndVerify}
+              disabled={resendingOtp}
+              className="inline-flex items-center justify-center px-3 py-1.5 rounded-lg bg-brand text-white text-xs font-semibold hover:opacity-90 disabled:opacity-60 transition"
+            >
+              {resendingOtp ? "Sending OTP..." : "Resend OTP & Verify Email"}
+            </button>
+          )}
         </div>
       )}
 

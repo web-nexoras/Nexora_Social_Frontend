@@ -21,9 +21,8 @@ export default function AdminUsers() {
       const params = {};
       if (filter === "active") params.status = "active";
       if (filter === "inactive") params.status = "inactive";
-      if (filter === "approved") params.approved = "true";
-      if (filter === "pending") params.approval = "pending";
-      if (filter === "rejected") params.approval = "rejected";
+      if (filter === "verified") params.verified = "true";
+      if (filter === "unverified") params.verified = "false";
       const res = await usersApi.list(params);
       if (sequence === loadSequence.current) setUsers(res.data?.users || []);
     } catch (e) {
@@ -44,40 +43,34 @@ export default function AdminUsers() {
     };
   }, [filter]);
 
-  const approve = async (id) => {
-    try {
-      await usersApi.approve(id);
-      setMsg("User approved");
-      showToast("User approved successfully!", "success");
-      load();
-    } catch (e) {
-      const err = e?.response?.data?.message || "Failed to approve user";
-      setMsg(err);
-      showToast(err, "error");
-    }
-  };
-
-  const reject = async (id) => {
-    try {
-      await usersApi.reject(id);
-      setMsg("User rejected");
-      showToast("User rejected", "warning");
-      load();
-    } catch (e) {
-      const err = e?.response?.data?.message || "Failed to reject user";
-      setMsg(err);
-      showToast(err, "error");
-    }
-  };
-
   const toggle = async (id) => {
     try {
       await usersApi.toggle(id);
-      setMsg("Status toggled");
+      setMsg("Status updated");
       showToast("User status updated", "info");
       load();
     } catch (e) {
       const err = e?.response?.data?.message || "Failed to toggle status";
+      setMsg(err);
+      showToast(err, "error");
+    }
+  };
+
+  const removeUser = async (u) => {
+    if (
+      !window.confirm(
+        `Delete "${u.fullname}" (${u.email}) permanently? They will be logged out immediately and can sign up again with this email.`
+      )
+    ) {
+      return;
+    }
+    try {
+      await usersApi.remove(u._id);
+      setMsg("User deleted");
+      showToast("User deleted successfully", "success");
+      setUsers((prev) => prev.filter((item) => item._id !== u._id));
+    } catch (e) {
+      const err = e?.response?.data?.message || "Failed to delete user";
       setMsg(err);
       showToast(err, "error");
     }
@@ -93,11 +86,11 @@ export default function AdminUsers() {
       {msg && <p className="text-sm text-brand mb-4">{msg}</p>}
 
       <div className="flex gap-2 mb-4 flex-wrap">
-        {["all", "active", "inactive", "approved", "pending", "rejected"].map((f) => (
+        {["all", "active", "inactive", "verified", "unverified"].map((f) => (
           <button
             key={f}
             onClick={() => setFilter(f)}
-            className={`px-4 py-1.5 rounded-lg text-sm font-medium transition ${
+            className={`px-4 py-1.5 rounded-lg text-sm font-medium capitalize transition ${
               filter === f ? "bg-brand text-white" : "bg-slate-100 text-slate-600 hover:bg-slate-200"
             }`}
           >
@@ -113,58 +106,57 @@ export default function AdminUsers() {
               <th className="text-left px-4 py-3">Name</th>
               <th className="text-left px-4 py-3">Email</th>
               <th className="text-left px-4 py-3">Role</th>
-              <th className="text-left px-4 py-3">Status</th>
+              <th className="text-left px-4 py-3">Verification</th>
               <th className="text-left px-4 py-3">Active</th>
               <th className="text-left px-4 py-3">Actions</th>
             </tr>
           </thead>
           <tbody>
             {users.map((u) => {
-              const status = u.status || (u.isApproved ? "approved" : "pending");
-              const statusCls =
-                status === "approved"
-                  ? "bg-brand text-white"
-                  : status === "rejected"
-                  ? "bg-red-100 text-red-700"
-                  : "bg-slate-200 text-slate-700";
+              const verified = Boolean(u.isVerified);
+              const statusCls = verified
+                ? "bg-brand text-white"
+                : "bg-amber-100 text-amber-800";
               return (
-              <tr key={u._id} className="border-t">
-                <td className="px-4 py-3">{u.fullname}</td>
-                <td className="px-4 py-3">{u.email}</td>
-                <td className="px-4 py-3">{u.role}</td>
-                <td className="px-4 py-3">
-                  <span className={`text-xs px-2 py-0.5 rounded-full capitalize ${statusCls}`}>{status}</span>
-                </td>
-                <td className="px-4 py-3">
-                  {u.isActive ? (
-                    <FiCheck className="text-green-600 inline" aria-label="Active" />
-                  ) : (
-                    <FiX className="text-red-500 inline" aria-label="Inactive" />
-                  )}
-                </td>
-                <td className="px-4 py-3 flex gap-2 flex-wrap">
-                  {status !== "approved" && (
-                    <button onClick={() => approve(u._id)} className="text-xs px-2 py-1 rounded bg-brand text-white">Approve</button>
-                  )}
-                  {status === "approved" && (
-                    <button onClick={() => reject(u._id)} className="text-xs px-2 py-1 rounded bg-slate-400 text-white">Reject</button>
-                  )}
-                  <button
-                    onClick={() => toggle(u._id)}
-                    disabled={u._id === user?._id}
-                    className="text-xs px-2 py-1 rounded bg-slate-500 text-white disabled:opacity-40 disabled:cursor-not-allowed"
-                    title={u._id === user?._id ? "You cannot deactivate your own account" : ""}
-                  >
-                    {u.isActive ? "Deactivate" : "Activate"}
-                  </button>
-                </td>
-              </tr>
+                <tr key={u._id} className="border-t">
+                  <td className="px-4 py-3">{u.fullname}</td>
+                  <td className="px-4 py-3">{u.email}</td>
+                  <td className="px-4 py-3">{u.role}</td>
+                  <td className="px-4 py-3">
+                    <span className={`text-xs px-2 py-0.5 rounded-full ${statusCls}`}>
+                      {verified ? "Verified" : "Unverified"}
+                    </span>
+                  </td>
+                  <td className="px-4 py-3">
+                    {u.isActive ? (
+                      <FiCheck className="text-green-600 inline" aria-label="Active" />
+                    ) : (
+                      <FiX className="text-red-500 inline" aria-label="Inactive" />
+                    )}
+                  </td>
+                  <td className="px-4 py-3 flex gap-2 flex-wrap">
+                    <button
+                      onClick={() => toggle(u._id)}
+                      disabled={u._id === user?._id}
+                      className="text-xs px-2 py-1 rounded bg-slate-500 text-white disabled:opacity-40 disabled:cursor-not-allowed"
+                      title={u._id === user?._id ? "You cannot deactivate your own account" : ""}
+                    >
+                      {u.isActive ? "Deactivate" : "Activate"}
+                    </button>
+                    <button
+                      onClick={() => removeUser(u)}
+                      disabled={u._id === user?._id}
+                      className="text-xs px-2 py-1 rounded bg-rose-600 text-white hover:bg-rose-700 disabled:opacity-40 disabled:cursor-not-allowed"
+                      title={u._id === user?._id ? "You cannot delete your own account" : "Delete user"}
+                    >
+                      Delete
+                    </button>
+                  </td>
+                </tr>
               );
             })}
           </tbody>
         </table>
-        {/* Skeleton rows render inside the table card, right where the rows
-            will appear, and the empty state only shows once loading is done. */}
         {loading && users.length === 0 && (
           <div className="space-y-2 p-4"><Skeleton className="h-10 w-full" count={6} /></div>
         )}
